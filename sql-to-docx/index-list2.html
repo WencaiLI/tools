@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>单字段列表生成器</title>
+</head>
+<body>
+    <h2>生成纯文本列表 DOCX</h2>
+    <label>JDBC URL</label><br>
+    <input id="jdbcUrl" style="width:100%" value="jdbc:mysql://10.10.53.232:3306/ibs6_item?characterEncoding=UTF-8&useUnicode=true&serverTimezone=Asia/Shanghai&useSSL=false&createDatabaseIfNotExist=true&allowMultiQueries=true"><br><br>
+    <label>用户名</label><br>
+    <input id="username" value="root"><br><br>
+    <label>密码</label><br>
+    <input id="password" type="password" value="Thtf@600100mysql[ibs6]"><br><br>
+    <label>SQL（只返回一个字段，内容为自然描述）</label><br>
+    <textarea id="sqlInput" rows="6" style="width:100%">SELECT CONCAT('【1-设备名称】', COALESCE(name,''), ... ) AS 设备描述 FROM tbl_item LIMIT 20</textarea><br><br>
+    <button onclick="generate()">生成并下载</button>
+    <div id="status"></div>
+    <script>
+        async function generate() {
+            const payload = {
+                jdbcUrl: document.getElementById('jdbcUrl').value,
+                username: document.getElementById('username').value,
+                password: document.getElementById('password').value,
+                sql: document.getElementById('sqlInput').value
+            };
+            document.getElementById('status').innerText = '正在生成...';
+            try {
+                const res = await fetch('http://localhost:3000/generate-list', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(await res.text());
+                const blob = await res.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = '设备列表.docx';
+                a.click();
+                document.getElementById('status').innerText = '下载成功';
+            } catch(e) {
+                document.getElementById('status').innerText = '错误：'+e.message;
+            }
+        }
+    </script>
+</body>
+</html>

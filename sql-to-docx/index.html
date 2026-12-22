@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL 查库生成 DOCX</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #f5f7fb;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            padding: 30px 35px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        }
+        h1 { font-size: 24px; font-weight: 600; margin-top: 0; color: #1e293b; }
+        .sub { color: #64748b; font-size: 14px; margin-bottom: 25px; border-bottom: 1px solid #e9edf2; padding-bottom: 16px; }
+        label { display: block; font-weight: 500; margin: 15px 0 6px 0; color: #0f172a; }
+        input, textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #d1d9e6;
+            border-radius: 10px;
+            font-size: 14px;
+            background: #fafcff;
+            transition: border 0.2s;
+        }
+        input:focus, textarea:focus {
+            border-color: #3b82f6;
+            outline: none;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        textarea { height: 120px; font-family: monospace; resize: vertical; }
+        .btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 30px;
+            font-weight: 500;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 20px;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .status {
+            margin-top: 15px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 14px;
+        }
+        .status.success { background: #dcfce7; color: #166534; }
+        .status.error { background: #fee2e2; color: #991b1b; }
+        .prefill {
+            color: #3b82f6;
+            cursor: pointer;
+            text-decoration: underline dotted;
+            font-size: 13px;
+            margin-left: 8px;
+        }
+        .prefill:hover { color: #1d4ed8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 从数据库生成 DOCX</h1>
+        <div class="sub">
+            填写连接信息与 SQL，后端将查询并返回 Word 文档。
+            <span class="prefill" onclick="fillExample()">📋 填入示例</span>
+        </div>
+
+        <label>JDBC URL</label>
+        <input id="jdbcUrl" value="jdbc:mysql://10.10.53.232:3306/ibs6_item?characterEncoding=UTF-8&useUnicode=true&serverTimezone=Asia/Shanghai&useSSL=false&createDatabaseIfNotExist=true&allowMultiQueries=true" />
+
+        <label>用户名</label>
+        <input id="username" value="root" />
+
+        <label>密码</label>
+        <input id="password" type="password" value="Thtf@600100mysql[ibs6]" />
+
+        <label>SQL 查询语句</label>
+        <textarea id="sqlInput">SELECT 
+    ti.code AS `设备编码`,
+    ti.name AS `设备名称`,
+    building_code AS `建筑编码`,
+    SUBSTRING_INDEX(room_name, ' / ', 1) AS `建筑名称`,
+    floor_code AS `楼层编码`,
+    SUBSTRING_INDEX(SUBSTRING_INDEX(room_name, ' / ', 2), ' / ', -1) AS `楼层名称`,
+    room_code AS `房间编码`,
+    SUBSTRING_INDEX(room_name, ' / ', -1) AS `房间名称`,
+    eye AS `龙图相机视角`,
+    center AS `龙图模型视角`,
+    type_code AS `设备所属设备类型编码`,
+    tit.name AS `设备所属设备类型名称` 
+FROM tbl_item ti 
+INNER JOIN tbl_item_type tit ON (ti.type_code = tit.code) LIMIT 5</textarea>
+
+        <button class="btn" id="generateBtn">⚡ 生成并下载 DOCX</button>
+        <div class="status" id="statusMsg">就绪，请点击生成</div>
+    </div>
+
+    <script>
+        document.getElementById('generateBtn').addEventListener('click', async function() {
+            const btn = this;
+            const status = document.getElementById('statusMsg');
+            btn.disabled = true;
+            status.className = 'status';
+            status.textContent = '⏳ 正在查询数据库，请稍候...';
+
+            const payload = {
+                jdbcUrl: document.getElementById('jdbcUrl').value.trim(),
+                username: document.getElementById('username').value.trim(),
+                password: document.getElementById('password').value.trim(),
+                sql: document.getElementById('sqlInput').value.trim()
+            };
+
+            if (!payload.jdbcUrl || !payload.username || !payload.password || !payload.sql) {
+                status.className = 'status error';
+                status.textContent = '❌ 请完整填写所有字段';
+                btn.disabled = false;
+                return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:3000/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    let msg = errorText;
+                    try {
+                        const json = JSON.parse(errorText);
+                        msg = json.error || errorText;
+                    } catch (e) {}
+                    throw new Error(msg || `HTTP ${response.status}`);
+                }
+
+                // 获取文件流
+                const blob = await response.blob();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `设备信息_${new Date().toISOString().slice(0,10)}.docx`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(link.href);
+
+                status.className = 'status success';
+                status.textContent = '✅ 文档生成成功，已开始下载';
+            } catch (err) {
+                status.className = 'status error';
+                status.textContent = '❌ 生成失败：' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        function fillExample() {
+            document.getElementById('jdbcUrl').value = 'jdbc:mysql://10.10.53.232:3306/ibs6_item?characterEncoding=UTF-8&useUnicode=true&serverTimezone=Asia/Shanghai&useSSL=false&createDatabaseIfNotExist=true&allowMultiQueries=true';
+            document.getElementById('username').value = 'root';
+            document.getElementById('password').value = 'Thtf@600100mysql[ibs6]';
+            document.getElementById('sqlInput').value = `SELECT 
+    ti.code AS \`设备编码\`,
+    ti.name AS \`设备名称\`,
+    building_code AS \`建筑编码\`,
+    SUBSTRING_INDEX(room_name, ' / ', 1) AS \`建筑名称\`,
+    floor_code AS \`楼层编码\`,
+    SUBSTRING_INDEX(SUBSTRING_INDEX(room_name, ' / ', 2), ' / ', -1) AS \`楼层名称\`,
+    room_code AS \`房间编码\`,
+    SUBSTRING_INDEX(room_name, ' / ', -1) AS \`房间名称\`,
+    eye AS \`龙图相机视角\`,
+    center AS \`龙图模型视角\`,
+    type_code AS \`设备所属设备类型编码\`,
+    tit.name AS \`设备所属设备类型名称\` 
+FROM tbl_item ti 
+INNER JOIN tbl_item_type tit ON (ti.type_code = tit.code) LIMIT 5`;
+            document.getElementById('statusMsg').className = 'status';
+            document.getElementById('statusMsg').textContent = '已填入示例，可点击生成';
+        }
+    </script>
+</body>
+</html>

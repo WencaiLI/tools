@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mermaid 渲染 + 导出图片（静态页）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: "Segoe UI", Tahoma, Arial, sans-serif; background: #f5f7fb; color: #0f172a; }
+    .container { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: 520px 1fr; gap: 16px; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 6px 18px rgba(2, 6, 23, 0.08); padding: 14px; }
+    h1 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+    textarea { width: 100%; height: 420px; resize: vertical; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 13px; line-height: 1.4; background: #0b1220; color: #e2e8f0; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row > * { flex: 0 0 auto; }
+    button { border: 0; border-radius: 10px; padding: 9px 12px; font-weight: 700; cursor: pointer; color: #fff; background: #2563eb; }
+    button.secondary { background: #0f766e; }
+    button.gray { background: #334155; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .field { display: flex; align-items: center; gap: 8px; }
+    label { font-size: 12px; color: #334155; font-weight: 700; }
+    input[type="number"] { width: 80px; padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1; }
+    input[type="color"] { width: 42px; height: 36px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 2px; background: #fff; }
+    select { padding: 8px 10px; border-radius: 10px; border: 1px solid #cbd5e1; }
+    input[type="file"] { max-width: 320px; padding: 6px 10px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; }
+    .status { margin-top: 10px; padding: 10px; border-radius: 10px; background: #eef2ff; color: #1e3a8a; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    .previewWrap { overflow: auto; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; height: calc(100vh - 32px); min-height: 560px; }
+    #preview { padding: 14px; }
+    @media (max-width: 1060px) { .container { grid-template-columns: 1fr; } .previewWrap { height: auto; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Mermaid 源码</h1>
+      <textarea id="source">flowchart TD
+  A[开始] --> B{是否通过?}
+  B -- 是 --> C[完成]
+  B -- 否 --> D[修复]
+  D --> B
+</textarea>
+      <div style="height: 10px"></div>
+      <div class="row">
+        <button id="renderBtn">渲染</button>
+        <button id="downloadSvgBtn" class="gray" disabled>导出 SVG</button>
+        <button id="downloadPngBtn" class="secondary" disabled>导出 PNG</button>
+      </div>
+      <div style="height: 10px"></div>
+      <div class="row">
+        <div class="field">
+          <label for="theme">主题</label>
+          <select id="theme">
+            <option value="default" selected>default</option>
+            <option value="neutral">neutral</option>
+            <option value="dark">dark</option>
+            <option value="forest">forest</option>
+            <option value="base">base</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="scale">PNG 倍率</label>
+          <input id="scale" type="number" min="1" max="8" step="1" value="3" />
+        </div>
+        <div class="field">
+          <label for="bg">背景</label>
+          <input id="bg" type="color" value="#ffffff" />
+        </div>
+      </div>
+      <div style="height: 10px"></div>
+      <div class="row">
+        <input id="mermaidLibFile" type="file" accept=".js" />
+        <button id="loadLibBtn" class="gray">加载 Mermaid 库</button>
+      </div>
+      <div id="status" class="status">就绪</div>
+    </div>
+
+    <div class="card previewWrap">
+      <div id="preview"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sourceEl = document.getElementById('source');
+      const themeEl = document.getElementById('theme');
+      const scaleEl = document.getElementById('scale');
+      const bgEl = document.getElementById('bg');
+      const mermaidLibFileEl = document.getElementById('mermaidLibFile');
+      const loadLibBtn = document.getElementById('loadLibBtn');
+      const renderBtn = document.getElementById('renderBtn');
+      const downloadSvgBtn = document.getElementById('downloadSvgBtn');
+      const downloadPngBtn = document.getElementById('downloadPngBtn');
+      const previewEl = document.getElementById('preview');
+      const statusEl = document.getElementById('status');
+
+      let lastSvgText = '';
+      let autoRenderTimer = null;
+
+      function setStatus(text) { statusEl.textContent = String(text || ''); }
+
+      function loadScriptBySrc(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('脚本加载失败：' + src));
+          document.head.appendChild(s);
+        });
+      }
+
+      function getMermaidFromGlobals() {
+        if (window.mermaid) return window.mermaid;
+        if (window.__esbuild_esm_mermaid_nm && window.__esbuild_esm_mermaid_nm.mermaid) return window.__esbuild_esm_mermaid_nm.mermaid;
+        return null;
+      }
+
+      async function ensureLibraryLoaded() {
+        if (getMermaidFromGlobals()) {
+          window.mermaid = getMermaidFromGlobals();
+          return;
+        }
+        try {
+          await loadScriptBySrc('./mermaid.min.js');
+        } catch (_) {
+        }
+        if (!getMermaidFromGlobals()) {
+          try {
+            await loadScriptBySrc('./vendor/mermaid.min.js');
+          } catch (_) {
+          }
+        }
+        const m = getMermaidFromGlobals();
+        if (m) window.mermaid = m;
+        if (!window.mermaid || typeof window.mermaid.render !== 'function') {
+          throw new Error('未检测到可用的 Mermaid 库。请把 mermaid.min.js 放到本页面同目录（或 ./vendor/），或在下方选择 mermaid.min.js 文件加载。');
+        }
+      }
+
+      function ensureMermaidReady() {
+        if (!window.mermaid) throw new Error('Mermaid 未加载');
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: themeEl.value || 'default'
+        });
+      }
+
+      function sanitizeSvg(svgText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const svg = doc.documentElement;
+        if (!svg || svg.nodeName.toLowerCase() !== 'svg') throw new Error('SVG 解析失败');
+
+        svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        svg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+
+        if (!svg.getAttribute('viewBox')) {
+          const w = svg.getAttribute('width');
+          const h = svg.getAttribute('height');
+          if (w && h) svg.setAttribute('viewBox', '0 0 ' + parseFloat(w) + ' ' + parseFloat(h));
+        }
+
+        return new XMLSerializer().serializeToString(svg);
+      }
+
+      function getSvgSize(svgText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const svg = doc.documentElement;
+        const vb = (svg.getAttribute('viewBox') || '').trim();
+        if (vb) {
+          const parts = vb.split(/\s+/).map(Number);
+          if (parts.length === 4 && parts.every(n => Number.isFinite(n))) return { width: parts[2], height: parts[3] };
+        }
+        const w = parseFloat(svg.getAttribute('width') || '');
+        const h = parseFloat(svg.getAttribute('height') || '');
+        if (Number.isFinite(w) && Number.isFinite(h)) return { width: w, height: h };
+        return { width: 1200, height: 800 };
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function render() {
+        try {
+          setStatus('渲染中...');
+          await ensureLibraryLoaded();
+          ensureMermaidReady();
+          const src = sourceEl.value || '';
+          const id = 'm_' + Date.now();
+          const result = await mermaid.render(id, src);
+          const svgText = sanitizeSvg(result.svg);
+          lastSvgText = svgText;
+          previewEl.innerHTML = svgText;
+          downloadSvgBtn.disabled = false;
+          downloadPngBtn.disabled = false;
+          setStatus('渲染成功');
+        } catch (e) {
+          lastSvgText = '';
+          previewEl.textContent = '';
+          downloadSvgBtn.disabled = true;
+          downloadPngBtn.disabled = true;
+          setStatus('渲染失败：' + (e && e.message ? e.message : String(e)));
+        }
+      }
+
+      function downloadSvg() {
+        if (!lastSvgText) return;
+        const svgText = lastSvgText;
+        const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+        downloadBlob(blob, 'mermaid.svg');
+      }
+
+      async function downloadPng() {
+        if (!lastSvgText) return;
+        const scale = Math.max(1, Math.min(8, parseInt(scaleEl.value, 10) || 3));
+        const bg = bgEl.value || '#ffffff';
+        const svgText = lastSvgText;
+        const { width, height } = getSvgSize(svgText);
+
+        const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+        const svgUrl = URL.createObjectURL(svgBlob);
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = svgUrl;
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('SVG 转 PNG 失败（图片加载失败）'));
+        });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(svgUrl);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('导出 PNG 失败（toBlob 返回空）');
+        downloadBlob(blob, 'mermaid.png');
+      }
+
+      async function loadMermaidFromFile() {
+        const file = mermaidLibFileEl.files && mermaidLibFileEl.files[0];
+        if (!file) {
+          setStatus('请选择 mermaid.min.js 文件');
+          return;
+        }
+        setStatus('加载 Mermaid 库中...');
+        try {
+          const url = URL.createObjectURL(file);
+          await loadScriptBySrc(url);
+          URL.revokeObjectURL(url);
+          const m = getMermaidFromGlobals();
+          if (m) window.mermaid = m;
+          if (!window.mermaid || typeof window.mermaid.render !== 'function') throw new Error('库已加载但未检测到可用的 Mermaid API');
+          setStatus('Mermaid 库已加载');
+          await render();
+        } catch (e) {
+          setStatus('加载失败：' + (e && e.message ? e.message : String(e)));
+        }
+      }
+
+      renderBtn.addEventListener('click', render);
+      downloadSvgBtn.addEventListener('click', downloadSvg);
+      downloadPngBtn.addEventListener('click', () => {
+        setStatus('导出 PNG 中...');
+        downloadPng().then(() => setStatus('导出 PNG 成功')).catch(e => setStatus('导出 PNG 失败：' + (e && e.message ? e.message : String(e))));
+      });
+      themeEl.addEventListener('change', () => { if (window.mermaid) render(); });
+      loadLibBtn.addEventListener('click', loadMermaidFromFile);
+      sourceEl.addEventListener('input', () => {
+        if (!getMermaidFromGlobals()) return;
+        if (autoRenderTimer) clearTimeout(autoRenderTimer);
+        autoRenderTimer = setTimeout(() => {
+          render().catch(() => {});
+        }, 300);
+      });
+
+      setStatus('离线模式：将 mermaid.min.js 放到同目录（或 ./vendor/），或选择文件加载。');
+      ensureLibraryLoaded().then(render).catch(e => setStatus(e && e.message ? e.message : String(e)));
+
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        try {
+          const es = new EventSource('/__events');
+          es.onmessage = (evt) => {
+            if ((evt && evt.data) === 'reload') location.reload();
+          };
+          es.onerror = () => {};
+        } catch (_) {
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

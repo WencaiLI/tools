@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>curl 转换器：CMD → Bash + 替换 Header（最终修复版）</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1500px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .panel {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel h2 {
+            margin-top: 0;
+            font-size: 1.4rem;
+            color: #1e2a3a;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 8px;
+        }
+        textarea {
+            width: 100%;
+            height: 300px;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            resize: vertical;
+            background: #f8fafc;
+        }
+        .debug-area {
+            margin-top: 15px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 12px;
+        }
+        .debug-area pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 8px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 11px;
+            margin: 5px 0;
+        }
+        button {
+            background: #f59e0b;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            font-size: 0.9rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        button:hover { background: #d97706; }
+        .copy-btn { background: #10b981; }
+        .copy-btn:hover { background: #059669; }
+        .edit-header-btn { background: #3b82f6; }
+        .edit-header-btn:hover { background: #2563eb; }
+        .button-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 15px 0;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            margin: 0;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .footer {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+        }
+        .status {
+            background: #e2e8f0;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12px;
+            margin-top: 10px;
+            text-align: center;
+        }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+        .modal-content { background-color: #fefefe; margin: 5% auto; padding: 20px; border-radius: 12px; width: 80%; max-width: 800px; }
+        .close { float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .headers-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .headers-table th, .headers-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .headers-table input { width: 100%; padding: 5px; font-family: monospace; }
+        .add-header-row { display: flex; gap: 10px; margin-top: 15px; }
+        .modal-buttons { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="panel">
+        <h2>📎 原始 curl 命令 (CMD 风格)</h2>
+        <textarea id="inputCmd">curl ^"http://10.10.53.238:18566/api/maintain-server/dt/content/save^" ^
+  -H ^"Accept: application/json, text/plain, */*^" ^
+  -H ^"Accept-Language: zh-CN,zh;q=0.9^" ^
+  -H ^"Authorization: eyJhbGciOiJIUzUxMiJ9.eyJ1c2VyX2lkIjoxMDAwMDAwMDAwMDAwMDAwMDAxLCJ1c2VyX2tleSI6ImxvZ2luX3VzZXI6MWFlYzQzYmFlNDgzNGIyNDkxMTQ5ZmZkNjMzN2Q2MmIiLCJ1c2VybmFtZSI6ImFkbWluIn0.ZDvXyST-HJBLQpyGwnBVWINKoOEBIXLZyJM9dPtxxxezCFAQrZtKAvsn9gl-HTPkOJjcZHDs9QFsx7CF0CCxwQ^" ^
+  -H ^"Connection: keep-alive^" ^
+  -H ^"Content-Type: application/json;charset=UTF-8^" ^
+  -H ^"Origin: http://10.10.53.238:18566^" ^
+  -H ^"Referer: http://10.10.53.238:18566/ibs/arrange^" ^
+  -H ^"User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36^" ^
+  -H ^"X-Project-Code: ibs^" ^
+  -H ^"X-Tenant-Code: ibs^" ^
+  --data-raw ^"^{^\^"name^\^":^\^"^临^时^夜^班^\^",^\^"code^\^":^\^"DTO-20260602013^\^",^\^"startTime^\^":^\^"2026-06-03^\^",^\^"endTime^\^":^\^"2026-06-05^\^",^\^"scheduleType^\^":0,^\^"dutyPersonId^\^":^[^\^"1863484295646175233^\^",^\^"1986254040455077890^\^"^],^\^"isSkipHolidays^\^":false,^\^"isSkipContinuousScheduling^\^":false,^\^"isSkipWeekend^\^":false,^\^"workingGroups^\^":^[^{^\^"startTime^\^":^\^"21:34:00^\^",^\^"endTime^\^":^\^"23:34:00^\^",^\^"personNum^\^":2,^\^"name^\^":^\^"^夜^班^班^组1^\^",^\^"code^\^":^\^"1^\^"^}^],^\^"persons^\^":^[^{^\^"id^\^":^\^"1863484295646175233^\^",^\^"name^\^":^\^"^维^修^员1^\^"^},^{^\^"id^\^":^\^"1986254040455077890^\^",^\^"name^\^":^\^"^张^伟^\^"^}^],^\^"cycleType^\^":1,^\^"cycleTimes^\^":1,^\^"shiftPlanTemplates^\^":^[^{^\^"date^\^":^\^"^天^\^",^\^"groups^\^":^[^{^\^"code^\^":^\^"1^\^",^\^"persons^\^":^[^{^\^"id^\^":^\^"1863484295646175233^\^",^\^"name^\^":^\^"^维^修^员1^\^"^},^{^\^"id^\^":^\^"1986254040455077890^\^",^\^"name^\^":^\^"^张^伟^\^"^}^]^}^]^}^]^}^" ^
+  --insecure</textarea>
+        <div class="button-bar">
+            <button id="convertBtn">🐧 转换为 Bash 脚本</button>
+            <button id="editHeaderBtn" class="edit-header-btn">✏️ 替换 / 编辑 Headers</button>
+            <button id="copyBtn" class="copy-btn">📋 复制结果</button>
+        </div>
+        <div id="status" class="status">点击转换按钮</div>
+        <div class="debug-area">
+            <strong>🔍 调试：提取的 JSON (data-raw)</strong>
+            <pre id="debugJson">未转换</pre>
+        </div>
+    </div>
+    <div class="panel">
+        <h2>📄 Bash 脚本</h2>
+        <pre id="outputScript">转换后的 Bash 脚本将显示在此处...</pre>
+    </div>
+</div>
+
+<!-- Header 编辑模态框 -->
+<div id="headerModal" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h3>编辑请求头</h3>
+        <table class="headers-table" id="headersTable"><thead><tr><th>名称</th><th>值</th><th>操作</th></tr></thead><tbody id="headersTableBody"></tbody></table>
+        <div class="add-header-row"><input type="text" id="newHeaderKey" placeholder="新 Header 名称"><input type="text" id="newHeaderValue" placeholder="值"><button id="addHeaderBtn">➕ 添加</button></div>
+        <div class="modal-buttons"><button id="applyHeadersBtn" style="background:#10b981;">应用并重新生成</button><button id="cancelModalBtn">取消</button></div>
+    </div>
+</div>
+
+<div class="footer">
+    ✅ 先整体解码 CMD 转义（^" → "，^\^" → " 等），再提取 URL、Headers 和 --data-raw。<br>
+    生成的 Bash 脚本中 data-raw 内容与原始意图完全一致。
+</div>
+
+<script>
+    (function() {
+        // 1. 合并续行（行尾的 ^ 表示续行）
+        function joinLines(text) {
+            let lines = text.split(/\r?\n/);
+            let result = [];
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].replace(/\s+$/, '');
+                if (line.endsWith('^')) {
+                    if (result.length === 0) result.push(line.slice(0, -1));
+                    else result[result.length-1] += line.slice(0, -1);
+                } else {
+                    if (result.length === 0) result.push(line);
+                    else result[result.length-1] += ' ' + line;
+                }
+            }
+            return result.join(' ');
+        }
+
+        // 2. 对 CMD 转义字符串进行完整解码（将 ^" -> ", ^\^" -> ", ^^ -> ^, ^\ -> \）
+        function decodeCmdEscapes(str) {
+            let out = '';
+            for (let i = 0; i < str.length; i++) {
+                if (str[i] === '^' && i + 1 < str.length) {
+                    let next = str[i+1];
+                    // 特殊处理 ^\^" 组合 -> "
+                    if (next === '\\' && i + 2 < str.length && str[i+2] === '^' && i + 3 < str.length && str[i+3] === '"') {
+                        out += '"';
+                        i += 3;
+                    }
+                    // 处理 ^" -> "
+                    else if (next === '"') {
+                        out += '"';
+                        i++;
+                    }
+                    // 处理 ^\{ ^\ 组合，在某些情况下可能出现
+                    else if (next === '\\') {
+                        out += '\\';
+                        i++;
+                    }
+                    // 处理其他 ^x 组合，直接输出 x
+                    else {
+                        out += next;
+                        i++;
+                    }
+                } else {
+                    out += str[i];
+                }
+            }
+            return out;
+        }
+
+        // 3. 从已解码的命令行中提取 URL
+        function extractUrl(decodedCmd) {
+            let match = decodedCmd.match(/curl\s+(["']?)(https?:\/\/[^\s"'\)]+)\1/i);
+            if (!match) throw new Error('未找到有效 URL');
+            return match[2];
+        }
+
+        // 4. 提取所有 -H 头
+        function extractHeaders(decodedCmd) {
+            let headers = {};
+            let regex = /-H\s+(["'])(.*?)\1/gs;
+            let match;
+            while ((match = regex.exec(decodedCmd)) !== null) {
+                let headerLine = match[2];
+                let colonIdx = headerLine.indexOf(':');
+                if (colonIdx !== -1) {
+                    let key = headerLine.substring(0, colonIdx).trim();
+                    let value = headerLine.substring(colonIdx + 1).trim();
+                    headers[key] = value;
+                }
+            }
+            return headers;
+        }
+
+        // 5. 提取 --data-raw 内容（优先按 CMD 原始转义规则解析，避免内部 JSON 双引号提前截断）
+        function extractDataRawFromCmdJoined(joinedCmd) {
+            let idx = joinedCmd.indexOf('--data-raw');
+            if (idx === -1) throw new Error('未找到 --data-raw 参数');
+            let pos = idx + '--data-raw'.length;
+            while (pos < joinedCmd.length && /\s/.test(joinedCmd[pos])) pos++;
+            if (pos >= joinedCmd.length) throw new Error('--data-raw 后没有内容');
+
+            let out = '';
+
+            let startsWithCaretQuote = joinedCmd[pos] === '^' && joinedCmd[pos + 1] === '"';
+            if (startsWithCaretQuote) {
+                pos += 2;
+                while (pos < joinedCmd.length) {
+                    if (joinedCmd[pos] === '^' && joinedCmd[pos + 1] === '"') break;
+                    if (joinedCmd[pos] === '^' && pos + 1 < joinedCmd.length) {
+                        let next = joinedCmd[pos + 1];
+                        if (next === '\\' && pos + 3 < joinedCmd.length && joinedCmd[pos + 2] === '^' && joinedCmd[pos + 3] === '"') {
+                            out += '"';
+                            pos += 4;
+                            continue;
+                        }
+                        if (next === '"') {
+                            out += '"';
+                            pos += 2;
+                            continue;
+                        }
+                        if (next === '^') {
+                            out += '^';
+                            pos += 2;
+                            continue;
+                        }
+                        out += next;
+                        pos += 2;
+                        continue;
+                    }
+                    out += joinedCmd[pos];
+                    pos++;
+                }
+                if (pos >= joinedCmd.length) throw new Error('未找到结束引号');
+                return out;
+            }
+
+            let quoteChar = joinedCmd[pos];
+            if (quoteChar !== '"' && quoteChar !== "'") throw new Error('--data-raw 后需要跟引号，但得到: ' + quoteChar);
+            pos++;
+            while (pos < joinedCmd.length) {
+                let ch = joinedCmd[pos];
+                if (ch === '\\') {
+                    if (pos + 1 < joinedCmd.length) {
+                        out += ch + joinedCmd[pos + 1];
+                        pos += 2;
+                        continue;
+                    }
+                }
+                if (ch === '^' && pos + 1 < joinedCmd.length) {
+                    let next = joinedCmd[pos + 1];
+                    if (next === '\\' && pos + 3 < joinedCmd.length && joinedCmd[pos + 2] === '^' && joinedCmd[pos + 3] === '"') {
+                        out += '"';
+                        pos += 4;
+                        continue;
+                    }
+                    if (next === '"') {
+                        out += '"';
+                        pos += 2;
+                        continue;
+                    }
+                    if (next === '^') {
+                        out += '^';
+                        pos += 2;
+                        continue;
+                    }
+                    out += next;
+                    pos += 2;
+                    continue;
+                }
+                if (ch === quoteChar) break;
+                out += ch;
+                pos++;
+            }
+            if (pos >= joinedCmd.length) throw new Error('未找到结束引号');
+            return out;
+        }
+
+        function extractDataRaw(decodedCmd) {
+            let idx = decodedCmd.indexOf('--data-raw');
+            if (idx === -1) throw new Error('未找到 --data-raw 参数');
+            let pos = idx + '--data-raw'.length;
+            while (pos < decodedCmd.length && /\s/.test(decodedCmd[pos])) pos++;
+            if (pos >= decodedCmd.length) throw new Error('--data-raw 后没有内容');
+            let quoteChar = decodedCmd[pos];
+            if (quoteChar !== '"' && quoteChar !== "'") throw new Error('--data-raw 后需要跟引号，但得到: ' + quoteChar);
+            pos++;
+            let start = pos;
+            while (pos < decodedCmd.length) {
+                let ch = decodedCmd[pos];
+                if (ch === '\\') {
+                    pos += 2;
+                    continue;
+                }
+                if (ch === quoteChar) break;
+                pos++;
+            }
+            if (pos >= decodedCmd.length) throw new Error('未找到结束引号');
+            return decodedCmd.substring(start, pos);
+        }
+
+        // 6. 完整解析
+        function parseCurlCommand(cmdText) {
+            let joined = joinLines(cmdText);
+            let decoded = decodeCmdEscapes(joined);
+            let url = extractUrl(decoded);
+            let headers = extractHeaders(decoded);
+            let dataRaw;
+            try {
+                dataRaw = extractDataRawFromCmdJoined(joined);
+            } catch (e) {
+                dataRaw = extractDataRaw(decoded);
+            }
+            let insecure = /--insecure/.test(decoded);
+            return { url, headers, dataRaw, insecure };
+        }
+
+        function splitBaseOriginBaseUrlAndEndpoint(urlStr) {
+            const u = new URL(urlStr);
+            const baseOrigin = u.origin;
+
+            const keepApi =
+                u.pathname === '/api' ||
+                u.pathname.startsWith('/api/');
+
+            const baseUrl = keepApi ? (baseOrigin + '/api') : baseOrigin;
+
+            let endpointPath = keepApi ? u.pathname.slice('/api'.length) : u.pathname;
+            if (!endpointPath) endpointPath = '/';
+            const endpoint = endpointPath + (u.search || '');
+
+            return { baseOrigin, baseUrl, endpoint };
+        }
+
+        function bashDoubleQuoteLiteral(str) {
+            return String(str)
+                .replace(/\\/g, '\\\\')
+                .replace(/"/g, '\\"')
+                .replace(/\$/g, '\\$')
+                .replace(/`/g, '\\`');
+        }
+
+        // 7. 生成 Bash 脚本
+        function generateBash(parsed) {
+            const { url, headers, dataRaw, insecure } = parsed;
+            const { baseOrigin, baseUrl, endpoint } = splitBaseOriginBaseUrlAndEndpoint(url);
+            let script = '#!/bin/bash\n\n';
+            script += `BASE_ORIGIN="${bashDoubleQuoteLiteral(baseOrigin)}"\n`;
+            script += `BASE_URL="${bashDoubleQuoteLiteral(baseUrl)}"\n`;
+            script += `ENDPOINT="${bashDoubleQuoteLiteral(endpoint)}"\n`;
+            script += `URL="\${BASE_URL}\${ENDPOINT}"\n\n`;
+            let cmd = `curl -X POST "$URL" \\\n`;
+            for (let [key, value] of Object.entries(headers)) {
+                let headerValue = value;
+                if (key.toLowerCase() === 'origin' && value === baseOrigin) {
+                    cmd += `  -H "${key}: \${BASE_ORIGIN}" \\\n`;
+                    continue;
+                }
+                if (key.toLowerCase() === 'referer' && value.startsWith(baseOrigin)) {
+                    const refererPath = value.slice(baseOrigin.length);
+                    cmd += `  -H "${key}: \${BASE_ORIGIN}${bashDoubleQuoteLiteral(refererPath)}" \\\n`;
+                    continue;
+                }
+
+                let escapedValue = bashDoubleQuoteLiteral(headerValue);
+                cmd += `  -H "${key}: ${escapedValue}" \\\n`;
+            }
+            function toAsciiJsonEscapes(str) {
+                let out = '';
+                for (const ch of str) {
+                    const cp = ch.codePointAt(0);
+                    if (cp <= 0x7F) {
+                        out += ch;
+                        continue;
+                    }
+                    if (cp <= 0xFFFF) {
+                        out += '\\u' + cp.toString(16).padStart(4, '0');
+                        continue;
+                    }
+                    const n = cp - 0x10000;
+                    const hi = 0xD800 + (n >> 10);
+                    const lo = 0xDC00 + (n & 0x3FF);
+                    out += '\\u' + hi.toString(16).padStart(4, '0');
+                    out += '\\u' + lo.toString(16).padStart(4, '0');
+                }
+                return out;
+            }
+            let jsonBody = toAsciiJsonEscapes(dataRaw);
+            jsonBody = jsonBody.replace(/'/g, "'\\''");
+            cmd += `  --data-raw '${jsonBody}' \\\n`;
+            if (insecure) cmd += `  --insecure \\\n`;
+            cmd = cmd.replace(/\\\n$/, '\n');
+            script += cmd;
+            return script;
+        }
+
+        // 全局状态
+        let currentParsed = null;
+        let currentHeaders = {};
+
+        function updateDisplay() {
+            if (!currentParsed) return;
+            document.getElementById('outputScript').textContent = generateBash(currentParsed);
+            document.getElementById('debugJson').textContent = currentParsed.dataRaw;
+        }
+
+        function convertAndStore() {
+            const rawCmd = document.getElementById('inputCmd').value;
+            if (!rawCmd.trim()) {
+                document.getElementById('outputScript').textContent = '请粘贴 curl 命令';
+                document.getElementById('status').textContent = '❌ 输入为空';
+                return;
+            }
+            try {
+                const parsed = parseCurlCommand(rawCmd);
+                currentParsed = parsed;
+                currentHeaders = { ...parsed.headers };
+                updateDisplay();
+                document.getElementById('status').textContent = '✅ 转换成功，data-raw 已完整提取';
+            } catch (err) {
+                console.error(err);
+                document.getElementById('outputScript').textContent = `# 转换失败: ${err.message}`;
+                document.getElementById('debugJson').textContent = `错误: ${err.message}`;
+                document.getElementById('status').textContent = '❌ 转换失败';
+            }
+        }
+
+        // ----- Header 编辑模态框逻辑 -----
+        const modal = document.getElementById('headerModal');
+        const closeSpan = document.querySelector('.close');
+        const cancelBtn = document.getElementById('cancelModalBtn');
+        const applyBtn = document.getElementById('applyHeadersBtn');
+        const addHeaderBtn = document.getElementById('addHeaderBtn');
+        const tbody = document.getElementById('headersTableBody');
+
+        function renderHeadersTable() {
+            tbody.innerHTML = '';
+            for (let [key, value] of Object.entries(currentHeaders)) {
+                const row = tbody.insertRow();
+                const keyCell = row.insertCell(0);
+                const valCell = row.insertCell(1);
+                const actionCell = row.insertCell(2);
+                const keyInput = document.createElement('input');
+                keyInput.value = key;
+                const valInput = document.createElement('input');
+                valInput.value = value;
+                keyCell.appendChild(keyInput);
+                valCell.appendChild(valInput);
+                const delBtn = document.createElement('button');
+                delBtn.textContent = '删除';
+                delBtn.style.background = '#ef4444';
+                delBtn.style.color = 'white';
+                delBtn.style.border = 'none';
+                delBtn.style.borderRadius = '4px';
+                delBtn.style.cursor = 'pointer';
+                delBtn.onclick = () => {
+                    delete currentHeaders[key];
+                    renderHeadersTable();
+                };
+                actionCell.appendChild(delBtn);
+                keyInput.onchange = () => {
+                    const newKey = keyInput.value.trim();
+                    if (newKey && newKey !== key) {
+                        delete currentHeaders[key];
+                        currentHeaders[newKey] = valInput.value;
+                        renderHeadersTable();
+                    }
+                };
+                valInput.onchange = () => { currentHeaders[key] = valInput.value; };
+            }
+        }
+
+        function openModal() {
+            if (!currentParsed) { alert('请先转换命令'); return; }
+            renderHeadersTable();
+            modal.style.display = 'block';
+        }
+        function closeModal() { modal.style.display = 'none'; }
+        function applyHeadersAndRegenerate() {
+            if (!currentParsed) return;
+            currentParsed.headers = { ...currentHeaders };
+            updateDisplay();
+            document.getElementById('status').textContent = '✅ Headers 已更新，脚本已重新生成';
+            closeModal();
+        }
+        function addNewHeader() {
+            const key = document.getElementById('newHeaderKey').value.trim();
+            const val = document.getElementById('newHeaderValue').value.trim();
+            if (!key) { alert('请输入 Header 名称'); return; }
+            currentHeaders[key] = val;
+            renderHeadersTable();
+            document.getElementById('newHeaderKey').value = '';
+            document.getElementById('newHeaderValue').value = '';
+        }
+
+        document.getElementById('convertBtn').addEventListener('click', convertAndStore);
+        document.getElementById('editHeaderBtn').addEventListener('click', openModal);
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            const code = document.getElementById('outputScript').textContent;
+            if (!code || code.startsWith('# 转换失败')) {
+                document.getElementById('status').textContent = '⚠️ 无可复制内容';
+                return;
+            }
+            navigator.clipboard.writeText(code).then(() => {
+                document.getElementById('status').textContent = '📋 已复制';
+                setTimeout(() => {
+                    if (document.getElementById('status').textContent === '📋 已复制')
+                        document.getElementById('status').textContent = '✅ 转换成功';
+                }, 1500);
+            }).catch(() => document.getElementById('status').textContent = '❌ 复制失败');
+        });
+        closeSpan.onclick = closeModal;
+        cancelBtn.onclick = closeModal;
+        applyBtn.onclick = applyHeadersAndRegenerate;
+        addHeaderBtn.onclick = addNewHeader;
+        window.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+        // 自动转换示例
+        setTimeout(() => convertAndStore(), 100);
+    })();
+</script>
+</body>
+</html>

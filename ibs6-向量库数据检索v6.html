@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>IBS-数据向量化检索</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f6f9fc 0%, #e9f0f5 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem 1rem;
+        }
+
+        .card {
+            max-width: 960px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            border-radius: 2.5rem;
+            padding: 2rem 1.8rem 2.2rem;
+            box-shadow: 0 20px 40px -12px rgba(0, 20, 30, 0.25),
+                        0 8px 24px -6px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: #0a2a3b;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.15rem;
+        }
+
+        .subhead {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #3e5e6f;
+            font-size: 0.95rem;
+            border-bottom: 1px solid rgba(60, 80, 100, 0.12);
+            padding-bottom: 0.9rem;
+            margin-bottom: 1.2rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .badge-total {
+            background: #d0e2ed;
+            padding: 0.25rem 1rem;
+            border-radius: 40px;
+            font-weight: 500;
+            color: #1f4357;
+            font-size: 0.85rem;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-cache {
+            background: #d4e8d4;
+            padding: 0.25rem 0.8rem;
+            border-radius: 40px;
+            font-weight: 500;
+            color: #1f5a3a;
+            font-size: 0.75rem;
+            letter-spacing: 0.3px;
+            margin-left: 0.5rem;
+        }
+
+        .config-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.6rem 0.8rem;
+            background: #eef5f9;
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            margin-bottom: 0.8rem;
+            border: 1px solid #d5e3ec;
+        }
+
+        .config-bar label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1f4a5f;
+            white-space: nowrap;
+        }
+
+        .config-bar input {
+            flex: 1;
+            min-width: 120px;
+            border: 1px solid #cbdae5;
+            border-radius: 40px;
+            padding: 0.35rem 0.9rem;
+            font-size: 0.9rem;
+            background: white;
+            outline: none;
+            transition: border-color 0.2s;
+            color: #0a2a3b;
+        }
+
+        .config-bar input:focus {
+            border-color: #2f7b9e;
+            box-shadow: 0 0 0 3px rgba(30, 100, 140, 0.1);
+        }
+
+        .config-bar .apply-btn {
+            background: #3a6f89;
+            border: none;
+            color: white;
+            font-weight: 500;
+            font-size: 0.8rem;
+            padding: 0.35rem 1.2rem;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: background 0.15s;
+            white-space: nowrap;
+        }
+
+        .config-bar .apply-btn:hover {
+            background: #1f5875;
+        }
+
+        .config-bar .server-status {
+            font-size: 0.75rem;
+            color: #3f718b;
+            background: rgba(255,255,255,0.5);
+            padding: 0.15rem 0.8rem;
+            border-radius: 30px;
+            white-space: nowrap;
+        }
+
+        .config-bar-index {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.6rem 0.8rem;
+            background: #eef5f9;
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            margin-bottom: 0.8rem;
+            border: 1px solid #d5e3ec;
+        }
+
+        .config-bar-index label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1f4a5f;
+            white-space: nowrap;
+        }
+
+        .config-bar-index select {
+            min-width: 120px;
+            border: 1px solid #cbdae5;
+            border-radius: 40px;
+            padding: 0.35rem 0.9rem;
+            font-size: 0.9rem;
+            background: white;
+            outline: none;
+            cursor: pointer;
+            color: #0a2a3b;
+        }
+
+        .config-bar-index select:focus {
+            border-color: #2f7b9e;
+            box-shadow: 0 0 0 3px rgba(30, 100, 140, 0.1);
+        }
+
+        .config-bar-index input[type="number"] {
+            width: 65px;
+            border: 1px solid #cbdae5;
+            border-radius: 40px;
+            padding: 0.35rem 0.5rem;
+            font-size: 0.9rem;
+            background: white;
+            outline: none;
+            text-align: center;
+            color: #0a2a3b;
+        }
+
+        .config-bar-index input[type="number"]:focus {
+            border-color: #2f7b9e;
+            box-shadow: 0 0 0 3px rgba(30, 100, 140, 0.1);
+        }
+
+        .config-bar-index .index-hint {
+            font-size: 0.75rem;
+            color: #4f7a92;
+            background: rgba(255,255,255,0.5);
+            padding: 0.15rem 0.8rem;
+            border-radius: 30px;
+            white-space: nowrap;
+        }
+
+        .mode-params {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 0.6rem 0.8rem;
+            background: #f4f8fc;
+            padding: 0.8rem 1rem;
+            border-radius: 20px;
+            margin-bottom: 0.8rem;
+            border: 1px dashed #b8cfdd;
+            min-height: 48px;
+        }
+
+        .mode-params .param-group {
+            display: flex;
+            align-items: center;
+            gap: 0.3rem 0.6rem;
+            flex-wrap: wrap;
+            flex: 1 1 auto;
+        }
+
+        .mode-params .param-group label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #1f4a5f;
+            white-space: nowrap;
+        }
+
+        .mode-params .param-group input {
+            border: 1px solid #cbdae5;
+            border-radius: 40px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.85rem;
+            background: white;
+            outline: none;
+            color: #0a2a3b;
+        }
+
+        .mode-params .param-group input:focus {
+            border-color: #2f7b9e;
+            box-shadow: 0 0 0 3px rgba(30, 100, 140, 0.1);
+        }
+
+        .mode-params .param-group input[type="number"] {
+            width: 60px;
+        }
+
+        .mode-params .param-group .param-hint {
+            font-size: 0.7rem;
+            color: #6a8fa0;
+            font-style: italic;
+        }
+
+        .mode-params .param-hidden {
+            display: none !important;
+        }
+
+        .mode-params .param-group-full {
+            flex: 1 1 100%;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .mode-params .param-group-full label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #1f4a5f;
+            white-space: nowrap;
+            padding-top: 0.4rem;
+        }
+
+        .mode-params .param-group-full textarea {
+            flex: 1;
+            min-width: 300px;
+            border: 1px solid #cbdae5;
+            border-radius: 12px;
+            padding: 0.5rem 0.8rem;
+            font-size: 0.85rem;
+            background: white;
+            outline: none;
+            color: #0a2a3b;
+            font-family: 'SF Mono', 'Menlo', monospace;
+            resize: vertical;
+            min-height: 48px;
+            max-height: 150px;
+            transition: border-color 0.2s;
+            line-height: 1.6;
+        }
+
+        .mode-params .param-group-full textarea:focus {
+            border-color: #2f7b9e;
+            box-shadow: 0 0 0 3px rgba(30, 100, 140, 0.1);
+        }
+
+        .mode-params .param-group-full textarea::placeholder {
+            color: #8aa7b9;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .search-box {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.6rem;
+            background: white;
+            padding: 0.3rem 0.3rem 0.3rem 1.2rem;
+            border-radius: 60px;
+            box-shadow: 0 4px 12px rgba(0, 20, 30, 0.08);
+            border: 1px solid #dbe6ed;
+            transition: box-shadow 0.2s, border-color 0.2s;
+            margin-bottom: 1.2rem;
+        }
+
+        .search-box:focus-within {
+            border-color: #2f7b9e;
+            box-shadow: 0 8px 18px rgba(30, 100, 140, 0.12);
+        }
+
+        .search-box input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 1rem;
+            padding: 0.7rem 0;
+            background: transparent;
+            color: #0a2a3b;
+            min-width: 0;
+        }
+
+        .search-box input::placeholder {
+            color: #8aa7b9;
+            font-weight: 350;
+            letter-spacing: -0.2px;
+        }
+
+        .search-box button {
+            background: #1b5d7a;
+            border: none;
+            color: white;
+            font-weight: 500;
+            font-size: 0.95rem;
+            padding: 0.6rem 1.5rem;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+            white-space: nowrap;
+            letter-spacing: 0.3px;
+            box-shadow: 0 2px 6px rgba(20, 70, 100, 0.2);
+        }
+
+        .search-box button:hover {
+            background: #0f4a64;
+        }
+
+        .search-box button:active {
+            transform: scale(0.94);
+        }
+
+        .search-box-hidden {
+            display: none !important;
+        }
+
+        .result-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 0.9rem;
+            color: #2d556b;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 0.3rem 0.8rem;
+        }
+
+        .result-stats strong {
+            color: #0a2a3b;
+            font-weight: 600;
+        }
+
+        .clear-btn {
+            background: transparent;
+            border: none;
+            color: #477a97;
+            font-weight: 500;
+            font-size: 0.85rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .clear-btn:hover {
+            background: rgba(30, 80, 110, 0.08);
+            color: #0f4a64;
+        }
+
+        .cache-info {
+            font-size: 0.8rem;
+            color: #3f7a5a;
+            background: #e8f5e8;
+            padding: 0.15rem 0.8rem;
+            border-radius: 30px;
+        }
+
+        .device-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            max-height: 380px;
+            overflow-y: auto;
+            padding-right: 0.3rem;
+            margin-top: 0.2rem;
+        }
+
+        .device-grid::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .device-grid::-webkit-scrollbar-track {
+            background: #dde9f0;
+            border-radius: 12px;
+        }
+
+        .device-grid::-webkit-scrollbar-thumb {
+            background: #b0ccdb;
+            border-radius: 12px;
+        }
+
+        .device-item {
+    background: white;
+    padding: 1rem 1.2rem;
+    border-radius: 1.4rem;
+    border: 1px solid #e2eef6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.device-item:hover {
+    background: #f9fdfe;
+    border-color: #c7dce8;
+    box-shadow: 0 6px 14px rgba(20, 70, 100, 0.06);
+}
+
+.device-item.cached {
+    border-left: 3px solid #4caf50;
+    background: #f8fff8;
+}
+
+.device-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.device-name {
+    font-weight: 550;
+    color: #0a2a3b;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex: 1 1 auto;
+    word-break: break-word;
+}
+
+.device-name .icon {
+    opacity: 0.7;
+    font-size: 1.2rem;
+    margin-right: 0.2rem;
+}
+
+.device-name .cache-badge {
+    font-size: 0.6rem;
+    background: #4caf50;
+    color: white;
+    padding: 0.05rem 0.5rem;
+    border-radius: 30px;
+    font-weight: 500;
+    margin-left: 0.3rem;
+}
+
+.device-name .score-badge {
+    font-size: 0.6rem;
+    background: #2196f3;
+    color: white;
+    padding: 0.05rem 0.5rem;
+    border-radius: 30px;
+    font-weight: 500;
+    margin-left: 0.3rem;
+}
+
+.device-score {
+    font-size: 0.8rem;
+    color: #1b5d7a;
+    background: #e3f0fa;
+    padding: 0.15rem 0.8rem;
+    border-radius: 30px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.device-metadata {
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #e8eef2;
+}
+
+.metadata-label {
+    font-size: 0.7rem;
+    color: #6a8fa0;
+    font-weight: 500;
+    margin-bottom: 0.3rem;
+    letter-spacing: 0.3px;
+}
+
+.metadata-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.5rem;
+}
+
+.meta-tag {
+    background: #ecf3f8;
+    padding: 0.2rem 0.6rem;
+    border-radius: 40px;
+    font-size: 0.75rem;
+    font-weight: 450;
+    color: #1b4a5f;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    word-break: break-all;
+    max-width: 100%;
+}
+
+.meta-tag .meta-key {
+    color: #4f7a92;
+    font-weight: 600;
+}
+
+/* 响应式 */
+@media (max-width: 600px) {
+    .device-item {
+        padding: 0.8rem 1rem;
+    }
+    .device-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .device-score {
+        align-self: flex-start;
+    }
+    .meta-tag {
+        font-size: 0.7rem;
+        padding: 0.15rem 0.5rem;
+        white-space: normal;
+        word-break: break-all;
+    }
+    .metadata-tags {
+        gap: 0.2rem 0.4rem;
+    }
+}
+
+        .device-meta span {
+            background: #ecf3f8;
+            padding: 0.2rem 0.7rem;
+            border-radius: 40px;
+            white-space: nowrap;
+            font-weight: 450;
+            color: #1b4a5f;
+        }
+
+        .device-meta .code {
+            background: #dce8f0;
+            font-family: 'SF Mono', 'Menlo', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.2px;
+        }
+
+        .device-meta .score {
+            background: #e3f0fa;
+            color: #0f5a7a;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2.8rem 0.5rem;
+            color: #4d7185;
+            background: rgba(240, 248, 252, 0.6);
+            border-radius: 2.5rem;
+            border: 1px dashed #b8cfdd;
+            margin-top: 0.4rem;
+        }
+
+        .empty-state p {
+            font-size: 1.05rem;
+            font-weight: 380;
+        }
+
+        .empty-state small {
+            display: block;
+            margin-top: 0.3rem;
+            opacity: 0.7;
+        }
+
+        .loading-state {
+            text-align: center;
+            padding: 2.5rem 0.5rem;
+            color: #2f6f8a;
+        }
+
+        .loading-state .spinner {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            border: 4px solid #d0e2ed;
+            border-top: 4px solid #1b5d7a;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 0.8rem;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-state {
+            text-align: center;
+            padding: 1.8rem 0.5rem;
+            color: #b34a4a;
+            background: #fff5f5;
+            border-radius: 2rem;
+            border: 1px solid #fad1d1;
+        }
+
+        .error-state .error-detail {
+            font-size: 0.8rem;
+            color: #8a4a4a;
+            margin-top: 0.5rem;
+            word-break: break-all;
+            background: rgba(255, 0, 0, 0.05);
+            padding: 0.5rem;
+            border-radius: 8px;
+        }
+
+        .footnote {
+            margin-top: 1.8rem;
+            font-size: 0.8rem;
+            color: #54778b;
+            text-align: center;
+            border-top: 1px solid rgba(60, 90, 110, 0.08);
+            padding-top: 1.5rem;
+            letter-spacing: 0.2px;
+        }
+
+        .debug-toggle {
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .debug-toggle button {
+            background: transparent;
+            border: 1px solid #cbdae5;
+            padding: 0.2rem 1rem;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            color: #54778b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .debug-toggle button:hover {
+            background: #eef5f9;
+        }
+        .debug-panel {
+            display: none;
+            margin-top: 0.8rem;
+            background: #1a1a2e;
+            color: #a8d8ea;
+            padding: 1rem;
+            border-radius: 12px;
+            font-family: 'SF Mono', 'Menlo', monospace;
+            font-size: 0.75rem;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .debug-panel.show {
+            display: block;
+        }
+        .debug-panel .log-entry {
+            padding: 0.2rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .debug-panel .log-entry .time {
+            color: #6a8fa0;
+            margin-right: 0.5rem;
+        }
+        .debug-panel .log-entry .level-info { color: #7ec8e3; }
+        .debug-panel .log-entry .level-success { color: #7ddf9a; }
+        .debug-panel .log-entry .level-error { color: #ff6b6b; }
+        .debug-panel .log-entry .level-cache { color: #ffd93d; }
+
+        @media (max-width: 600px) {
+            .card { padding: 1.5rem 1.2rem; }
+            h1 { font-size: 1.6rem; }
+            .config-bar, .config-bar-index, .mode-params { border-radius: 30px; padding: 0.5rem 0.8rem; }
+            .config-bar input, .config-bar select, .config-bar-index select { min-width: 80px; }
+            .config-bar-index input[type="number"] { width: 55px; }
+            .mode-params .param-group textarea { min-width: 160px; }
+            .mode-params .param-group-full textarea { min-width: 160px; }
+            .search-box { padding-left: 0.9rem; flex-wrap: wrap; background: transparent; box-shadow: none; border: none; gap: 0.5rem; }
+            .search-box input { background: white; padding: 0.7rem 1rem; border-radius: 60px; border: 1px solid #dbe6ed; }
+            .search-box button { width: 100%; justify-content: center; }
+            .device-item { padding: 0.8rem 1rem; flex-direction: column; align-items: stretch; }
+            .device-meta { justify-content: flex-start; }
+            .debug-panel { font-size: 0.65rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="card" role="main">
+    <h1>
+        <span>🔍 IBS-数据向量化检索</span>
+        <span class="badge-cache" id="cacheBadge">💾 缓存 0</span>
+    </h1>
+    <div class="subhead">
+        <span>📋 提供IBS基本数据的向量化检索</span>
+        <span class="badge-total">共 <span id="totalCount">0</span> 个设备</span>
+    </div>
+
+    <!-- 服务器地址配置 -->
+    <div class="config-bar">
+        <label for="serverUrl">🌐 服务器</label>
+        <input type="text" id="serverUrl" value="10.10.39.40:8080" placeholder="IP:端口 或 域名:端口">
+        <button class="apply-btn" id="applyServerBtn">应用</button>
+        <span class="server-status" id="serverStatus">✅ 就绪</span>
+    </div>
+
+    <!-- 向量库 + 模式 + Top -->
+    <div class="config-bar-index">
+        <label for="indexSelect">📚 向量库</label>
+        <select id="indexSelect">
+            <option value="space-building" selected>建筑信息</option>
+            <option value="space-floor">楼层信息</option>
+            <option value="item">设备信息</option>
+            <option value="item-type">设备类型</option>
+            <option value="item-parameter-template">设备参数模板</option>
+            <option value="energy-type">能源类型信息</option>
+            <option value="resource-web">菜单信息-web</option>
+            <option value="resource-app">菜单信息-app</option>
+            <option value="logic-space">逻辑空间</option>
+        </select>
+
+        <label for="modeSelect">🎯 模式</label>
+        <select id="modeSelect">
+            <option value="VECTOR" selected>向量检索</option>
+            <option value="FILTER">条件筛选</option>
+            <option value="VECTOR_FILTER" >向量+筛选</option>
+        </select>
+
+        <span class="top-label">
+            📊 Top
+            <input type="number" id="topInput" value="10" min="1" max="100">
+        </span>
+
+        <span class="index-hint" id="indexHint">当前: 设备信息</span>
+    </div>
+
+    <!-- 模式参数 -->
+    <div class="mode-params" id="modeParams">
+        <!-- 相似度阈值 (向量模式用) -->
+        <div class="param-group" id="thresholdGroup">
+            <label for="thresholdInput">🎯 相似度阈值</label>
+            <input type="number" id="thresholdInput" value="0.85" min="0" max="1" step="0.01">
+            <span class="param-hint">[0, 1]</span>
+        </div>
+
+        <!-- 过滤表达式 (筛选模式用) -->
+        <div class="param-group-full" id="filterGroup">
+            <label for="filterInput">🔍 过滤表达式</label>
+            <textarea id="filterInput" rows="2" placeholder="building_name == 'A' && floor_name == '23F'">building_name == 'A' && floor_name == '23F' && type_code in ['SWM']</textarea>
+        </div>
+    </div>
+
+    <!-- 快速搜索框 (仅在向量模式显示) -->
+    <div class="search-box" id="searchBox">
+        <input type="text" id="searchInput" placeholder="输入查询词，按回车快速检索..." aria-label="搜索设备" autocomplete="off">
+        <button id="searchBtn">检索</button>
+    </div>
+
+    <div class="result-stats">
+        <span id="resultInfo">显示 <strong id="shownCount">0</strong> 个结果</span>
+        <div>
+            <span class="cache-info" id="cacheInfo">📦 缓存: 空</span>
+            <button class="clear-btn" id="clearBtn" aria-label="清空搜索">↺ 重置</button>
+            <button class="clear-btn" id="clearCacheBtn" aria-label="清空缓存" style="color:#b34a4a;">🗑 清空缓存</button>
+        </div>
+    </div>
+
+    <div id="deviceList" class="device-grid">
+        <!-- 动态渲染 -->
+    </div>
+
+    <!-- 调试面板 -->
+    <div class="debug-toggle">
+        <button id="debugToggleBtn">🐛 调试日志</button>
+    </div>
+    <div class="debug-panel" id="debugPanel"></div>
+
+    <div class="footnote">
+        ⚡ POST /api/retrieval/search · 支持 3 种检索模式 · 缓存默认 10 条
+    </div>
+</div>
+
+<script>
+    (function() {
+        // ---------- 配置 ----------
+        const DEFAULT_SERVER = '10.10.39.40:8080';
+        const API_PATH = '/api/retrieval/search';
+        const DEFAULT_TOP = 10;
+
+        const INDEX_MAP = {
+            'space-building': '建筑信息',
+            'space-floor': '楼层信息',
+            'item': '设备信息',
+            'item-type': '设备类型',
+            'item-parameter-template': '设备参数模板',
+            'energy-type': '能源类型信息',
+            'resource-web': '菜单信息-web',
+            'resource-app': '菜单信息-app',
+            'logic-space': '逻辑空间'
+        };
+
+        // DOM 元素
+        const serverInput = document.getElementById('serverUrl');
+        const applyServerBtn = document.getElementById('applyServerBtn');
+        const serverStatus = document.getElementById('serverStatus');
+        const indexSelect = document.getElementById('indexSelect');
+        const indexHint = document.getElementById('indexHint');
+        const modeSelect = document.getElementById('modeSelect');
+        const topInput = document.getElementById('topInput');
+        const thresholdInput = document.getElementById('thresholdInput');
+        const filterInput = document.getElementById('filterInput');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const searchBox = document.getElementById('searchBox');
+        const clearBtn = document.getElementById('clearBtn');
+        const clearCacheBtn = document.getElementById('clearCacheBtn');
+        const deviceListEl = document.getElementById('deviceList');
+        const totalCountSpan = document.getElementById('totalCount');
+        const shownCountSpan = document.getElementById('shownCount');
+        const cacheInfo = document.getElementById('cacheInfo');
+        const cacheBadge = document.getElementById('cacheBadge');
+        const debugPanel = document.getElementById('debugPanel');
+        const debugToggleBtn = document.getElementById('debugToggleBtn');
+
+        const thresholdGroup = document.getElementById('thresholdGroup');
+        const filterGroup = document.getElementById('filterGroup');
+
+        // ---------- 缓存系统 ----------
+        let cache = {
+            data: null,
+            params: null,
+            hitCount: 0,
+        };
+
+        function isCacheValid(params) {
+            if (!cache.data || cache.data.length === 0) return false;
+            return JSON.stringify(cache.params) === JSON.stringify(params);
+        }
+
+        function getFromCache(params) {
+            if (isCacheValid(params)) {
+                cache.hitCount++;
+                updateCacheInfo();
+                addDebugLog('cache', '💾 缓存命中', { params, hitCount: cache.hitCount });
+                return cache.data;
+            }
+            return null;
+        }
+
+        function setCache(data, params) {
+            cache.data = data;
+            cache.params = params;
+            updateCacheInfo();
+            addDebugLog('cache', '💾 缓存更新', { params, count: data ? data.length : 0 });
+        }
+
+        function clearCache() {
+            cache.data = null;
+            cache.params = null;
+            cache.hitCount = 0;
+            updateCacheInfo();
+            addDebugLog('cache', '🗑 缓存已清空');
+        }
+
+        function updateCacheInfo() {
+            const hasCache = cache.data && cache.data.length > 0;
+            const hitText = cache.hitCount > 0 ? ` (命中 ${cache.hitCount} 次)` : '';
+            cacheInfo.textContent = hasCache ? `📦 缓存 ${cache.data.length} 条${hitText}` : '📦 缓存: 空';
+            cacheBadge.textContent = hasCache ? `💾 缓存 ${cache.data.length}` : '💾 缓存 0';
+            cacheBadge.style.background = hasCache ? '#d4e8d4' : '#e8e8e8';
+            cacheBadge.style.color = hasCache ? '#1f5a3a' : '#666';
+        }
+
+        // ---------- 状态 ----------
+        let isLoading = false;
+        let debugLogs = [];
+        let debugVisible = false;
+
+        // ---------- 调试日志 ----------
+        function addDebugLog(level, message, data) {
+            const time = new Date().toLocaleTimeString();
+            debugLogs.push({ time, level, message, data });
+            if (debugVisible) {
+                renderDebugPanel();
+            }
+            console.log(`[${time}] [${level}]`, message, data || '');
+        }
+
+        function renderDebugPanel() {
+            let html = '';
+            debugLogs.slice(-50).forEach(log => {
+                const levelClass = 'level-' + log.level;
+                html += `<div class="log-entry">
+                    <span class="time">${log.time}</span>
+                    <span class="${levelClass}">[${log.level.toUpperCase()}]</span>
+                    <span>${log.message}</span>
+                    ${log.data ? `<span style="color:#6a8fa0;font-size:0.7rem;"> ${JSON.stringify(log.data)}</span>` : ''}
+                </div>`;
+            });
+            debugPanel.innerHTML = html;
+            debugPanel.scrollTop = debugPanel.scrollHeight;
+        }
+
+        debugToggleBtn.addEventListener('click', function() {
+            debugVisible = !debugVisible;
+            debugPanel.classList.toggle('show');
+            this.textContent = debugVisible ? '🔽 隐藏日志' : '🐛 调试日志';
+            if (debugVisible) renderDebugPanel();
+        });
+
+        // ---------- 辅助函数 ----------
+        function getApiUrl() {
+            let server = serverInput.value.trim();
+            if (!server) server = DEFAULT_SERVER;
+            if (!/^https?:\/\//i.test(server)) {
+                server = 'http://' + server;
+            }
+            server = server.replace(/\/+$/, '');
+            return server + API_PATH;
+        }
+
+        function getIndexName() {
+            return indexSelect.value;
+        }
+
+        function getIndexLabel() {
+            return INDEX_MAP[indexSelect.value] || indexSelect.value;
+        }
+
+        function getMode() {
+            return modeSelect.value;
+        }
+
+        function getTop() {
+            let val = parseInt(topInput.value);
+            if (isNaN(val) || val < 1) val = DEFAULT_TOP;
+            if (val > 100) val = 100;
+            return val;
+        }
+
+        function getQuery() {
+            return searchInput.value.trim();
+        }
+
+        function getThreshold() {
+            let val = parseFloat(thresholdInput.value);
+            if (isNaN(val) || val < 0) val = 0;
+            if (val > 1) val = 1;
+            return val;
+        }
+
+        function getFilter() {
+            return filterInput.value.trim();
+        }
+
+        function updateIndexHint() {
+            const label = getIndexLabel();
+            indexHint.textContent = '当前: ' + label;
+        }
+
+        function updateServerStatus(ok, msg) {
+            if (ok) {
+                serverStatus.textContent = '✅ ' + (msg || '就绪');
+                serverStatus.style.color = '#1f6b4a';
+            } else {
+                serverStatus.textContent = '❌ ' + (msg || '连接失败');
+                serverStatus.style.color = '#b34a4a';
+            }
+        }
+
+        // 根据模式显示/隐藏参数
+        function updateModeParams() {
+            const mode = getMode();
+
+            if (mode === 'VECTOR') {
+                // 向量检索：显示阈值，隐藏过滤表达式
+                thresholdGroup.style.display = 'flex';
+                filterGroup.style.display = 'none';
+                searchBox.classList.remove('search-box-hidden');
+                addDebugLog('info', '🎯 模式切换: 向量检索', { mode });
+            } else if (mode === 'FILTER') {
+                // 条件筛选：隐藏阈值，显示过滤表达式
+                thresholdGroup.style.display = 'none';
+                filterGroup.style.display = 'flex';
+                searchBox.classList.add('search-box-hidden');
+                addDebugLog('info', '🎯 模式切换: 条件筛选', { mode });
+            } else if (mode === 'VECTOR_FILTER') {
+                // 向量+筛选：显示阈值和过滤表达式
+                thresholdGroup.style.display = 'flex';
+                filterGroup.style.display = 'flex';
+                searchBox.classList.remove('search-box-hidden');
+                addDebugLog('info', '🎯 模式切换: 向量+筛选', { mode });
+            }
+        }
+
+        // 构建请求参数
+        function buildRequestParams() {
+            const mode = getMode();
+            const params = {
+                indexName: getIndexName(),
+                topK: getTop(),
+                mode: mode,
+            };
+
+            if (mode === 'VECTOR' || mode === 'VECTOR_FILTER') {
+                const query = getQuery();
+                if (query) {
+                    params.query = query;
+                }
+                params.similarityThreshold = getThreshold();
+            }
+
+            if (mode === 'FILTER' || mode === 'VECTOR_FILTER') {
+                const filterExpr = getFilter();
+                if (filterExpr) {
+                    params.filterExpression = filterExpr;
+                }
+            }
+
+            return params;
+        }
+
+        function showLoading() {
+            deviceListEl.innerHTML = `
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>⏳ 正在检索 …</p>
+                </div>
+            `;
+            shownCountSpan.textContent = '…';
+        }
+
+        function showError(message, detail) {
+            deviceListEl.innerHTML = `
+                <div class="error-state">
+                    <p>⚠️ ${message || '请求失败，请检查服务器地址或网络'}</p>
+                    ${detail ? `<div class="error-detail">${detail}</div>` : ''}
+                    <small style="display:block; margin-top:0.4rem; opacity:0.7;">可尝试重置或稍后重试</small>
+                </div>
+            `;
+            shownCountSpan.textContent = '0';
+        }
+// 渲染设备列表
+function renderDevices(items, fromCache, scores) {
+    if (!items || items.length === 0) {
+        deviceListEl.innerHTML = `
+            <div class="empty-state">
+                <p>🔎 没有匹配的设备</p>
+                <small>请调整查询条件或检查数据</small>
+            </div>
+        `;
+        shownCountSpan.textContent = '0';
+        return;
+    }
+
+    let html = '';
+    items.forEach((item, index) => {
+        const meta = item.metadata || item;
+        const name = meta.name || '未命名';
+        const cachedClass = fromCache ? 'cached' : '';
+        const cacheBadgeHtml = fromCache ? '<span class="cache-badge">📦 缓存</span>' : '';
+        
+        // 获取 score
+        const score = scores && scores[index] !== undefined ? scores[index] : (item.score !== undefined ? item.score : null);
+        const scoreHtml = score !== null && score !== undefined ? `<span class="score-badge">🏷️ ${(score * 100).toFixed(1)}%</span>` : '';
+        
+        // ---- 动态渲染所有 metadata 的 key:value 对 ----
+        // 构建所有 metadata 标签（排除 name，因为已在标题显示）
+        const metaTags = Object.entries(meta)
+            .filter(([key, value]) => {
+                // 过滤掉 name（已在标题显示）和空值
+                return key !== 'name' && value !== undefined && value !== null && value !== '';
+            })
+            .map(([key, value]) => {
+                let displayValue = value;
+                if (typeof value === 'number') {
+                    displayValue = value.toFixed(4);
+                }
+                return `<span class="meta-tag"><span class="meta-key">${key}</span>: ${displayValue}</span>`;
+            })
+            .join('');
+
+        html += `
+            <div class="device-item ${cachedClass}">
+                <div class="device-header">
+                    <div class="device-name">
+                        <span class="icon">💡</span>
+                        <span>${name}</span>
+                        ${cacheBadgeHtml}
+                        ${scoreHtml}
+                    </div>
+                    ${score !== null && score !== undefined ? `<span class="device-score">相似度: ${(score * 100).toFixed(1)}%</span>` : ''}
+                </div>
+                <div class="device-metadata">
+                    <div class="metadata-label">📋 元数据 (${Object.keys(meta).filter(k => k !== 'name').length} 项)</div>
+                    <div class="metadata-tags">
+                        ${metaTags || '<span style="color:#8aa7b9;font-size:0.75rem;">无额外元数据</span>'}
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    deviceListEl.innerHTML = html;
+    shownCountSpan.textContent = items.length;
+}
+function updateTotal(total, items) {
+            if (total !== undefined && total !== null) {
+                totalCountSpan.textContent = total;
+            } else {
+                totalCountSpan.textContent = items ? items.length : 0;
+            }
+        }
+
+        // ---------- 核心：调用 POST 接口 ----------
+        async function fetchDevices() {
+            if (isLoading) return;
+            isLoading = true;
+            showLoading();
+
+            const url = getApiUrl();
+            const params = buildRequestParams();
+
+            addDebugLog('info', '📤 发起请求', { url, body: params });
+
+            // 检查缓存
+            const cachedData = getFromCache(params);
+            if (cachedData) {
+                renderDevices(cachedData, true);
+                totalCountSpan.textContent = cachedData.length;
+                isLoading = false;
+                updateServerStatus(true);
+                return;
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify(params),
+                });
+
+                addDebugLog('info', '📡 收到响应', {
+                    status: response.status,
+                    statusText: response.statusText,
+                });
+
+                if (!response.ok) {
+                    let errorText = '';
+                    try {
+                        errorText = await response.text();
+                    } catch (e) {
+                        errorText = '无法读取错误信息';
+                    }
+                    addDebugLog('error', '❌ HTTP 错误', { status: response.status, text: errorText });
+                    throw new Error(`HTTP ${response.status} ${response.statusText}\n${errorText.substring(0, 200)}`);
+                }
+
+                const data = await response.json();
+                addDebugLog('success', '✅ 请求成功', { data });
+
+                let items = [];
+                let total = 0;
+                let scores = null;
+
+                if (data && data.success === true && data.data) {
+                    if (Array.isArray(data.data.items)) {
+                        items = data.data.items;
+                        scores = items.map(item => item.score !== undefined ? item.score : null);
+                    } else if (Array.isArray(data.data)) {
+                        items = data.data;
+                        scores = items.map(item => item.score !== undefined ? item.score : null);
+                    }
+                    total = data.data.total !== undefined ? data.data.total : items.length;
+                } else if (Array.isArray(data)) {
+                    items = data;
+                    total = items.length;
+                    scores = items.map(item => item.score !== undefined ? item.score : null);
+                } else if (data && Array.isArray(data.items)) {
+                    items = data.items;
+                    total = data.total || items.length;
+                    scores = items.map(item => item.score !== undefined ? item.score : null);
+                } else {
+                    items = [];
+                    total = 0;
+                    addDebugLog('warn', '⚠️ 无法解析数据格式', data);
+                }
+
+                setCache(items, params);
+                updateTotal(total, items);
+                renderDevices(items, false, scores);
+                updateServerStatus(true);
+            } catch (error) {
+                addDebugLog('error', '❌ 请求失败', { message: error.message });
+                console.error('检索失败:', error);
+                showError(error.message || '请求异常，请检查服务器地址', error.stack);
+                updateServerStatus(false, error.message || '连接失败');
+            } finally {
+                isLoading = false;
+            }
+        }
+
+        // ---------- 操作函数 ----------
+        function performSearch() {
+            addDebugLog('info', '🔍 执行检索', {
+                mode: getMode(),
+                index: getIndexName(),
+                top: getTop(),
+                query: getQuery(),
+                params: buildRequestParams()
+            });
+            fetchDevices();
+        }
+
+        function resetSearch() {
+            searchInput.value = '';
+            filterInput.value = "building_name == 'A' && floor_name == '23F' && type_code in ['SWM']";
+            thresholdInput.value = '0.85';
+            topInput.value = DEFAULT_TOP;
+            clearCache();
+            addDebugLog('info', '🔄 重置搜索');
+            performSearch();
+        }
+
+        function applyServer() {
+            const server = serverInput.value.trim();
+            if (!server) {
+                serverInput.value = DEFAULT_SERVER;
+            }
+            addDebugLog('info', '🌐 应用服务器地址', { server: serverInput.value });
+            clearCache();
+            updateServerStatus(true, '正在测试…');
+            performSearch();
+        }
+
+        // ---------- 事件绑定 ----------
+        indexSelect.addEventListener('change', function() {
+            updateIndexHint();
+            addDebugLog('info', '📚 切换向量库', { index: this.value, label: getIndexLabel() });
+            clearCache();
+            performSearch();
+        });
+
+        modeSelect.addEventListener('change', function() {
+            updateModeParams();
+            addDebugLog('info', '🎯 切换模式', { mode: this.value });
+            clearCache();
+            performSearch();
+        });
+
+        topInput.addEventListener('change', function() {
+            let val = parseInt(this.value);
+            if (isNaN(val) || val < 1) this.value = DEFAULT_TOP;
+            if (val > 100) this.value = 100;
+            addDebugLog('info', '📊 调整 Top', { top: this.value });
+            clearCache();
+            performSearch();
+        });
+
+        // 参数变化时自动检索（防抖）
+        let debounceTimer = null;
+
+        function autoSearch() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                clearCache();
+                performSearch();
+            }, 500);
+        }
+
+        thresholdInput.addEventListener('input', autoSearch);
+        filterInput.addEventListener('input', autoSearch);
+
+        // 快速搜索框：输入变化自动检索（防抖）
+        searchInput.addEventListener('input', autoSearch);
+
+        // 按钮事件
+        searchBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            performSearch();
+        });
+
+        clearBtn.addEventListener('click', resetSearch);
+
+        clearCacheBtn.addEventListener('click', function() {
+            clearCache();
+            // 重新渲染当前数据（不带缓存标记）
+            if (cache.data && cache.data.length > 0) {
+                renderDevices(cache.data, false);
+            } else {
+                performSearch();
+            }
+            addDebugLog('info', '🗑 手动清空缓存');
+        });
+
+        applyServerBtn.addEventListener('click', applyServer);
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                performSearch();
+            }
+        });
+
+        serverInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyServer();
+            }
+        });
+
+        // ---------- 初始化 ----------
+        serverInput.value = DEFAULT_SERVER;
+        topInput.value = DEFAULT_TOP;
+        updateIndexHint();
+        updateModeParams();
+        updateCacheInfo();
+        addDebugLog('info', '🚀 页面初始化', {
+            defaultServer: DEFAULT_SERVER,
+            defaultIndex: 'item',
+            defaultMode: 'VECTOR_FILTER',
+            defaultTop: DEFAULT_TOP
+        });
+
+        // 延迟执行初始检索
+        setTimeout(() => {
+            performSearch();
+        }, 100);
+
+        // 暴露调试
+        window.__debug = {
+            fetchDevices,
+            resetSearch,
+            performSearch,
+            applyServer,
+            buildRequestParams,
+            cache,
+            clearCache,
+            addDebugLog,
+            debugLogs
+        };
+    })();
+</script>
+
+</body>
+</html>

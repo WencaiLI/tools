@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake Data Server 接口配置</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --border-color: #e5e7eb;
+            --error-color: #ef4444;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: #1f2937;
+            padding: 20px;
+            margin: 0;
+            display: flex;
+            gap: 20px;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+        .panel {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+        }
+        .left-panel {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        h2 {
+            margin-top: 0;
+            font-size: 1.25rem;
+            color: #111827;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+        h3 {
+            font-size: 1rem;
+            color: #374151;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary-color);
+            padding-left: 8px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-row {
+            display: flex;
+            gap: 15px;
+        }
+        .form-row .form-group {
+            flex: 1;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        .required-star {
+            color: var(--error-color);
+            font-weight: bold;
+            margin-left: 2px;
+        }
+        input[type="text"], input[type="number"], textarea, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: monospace;
+        }
+        textarea {
+            resize: none; 
+            overflow: hidden; 
+            min-height: 40px;
+            line-height: 1.5;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .checkbox-group label {
+            margin-bottom: 0;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+            margin-top: 10px;
+        }
+        .btn:hover:not(:disabled) {
+            background-color: #1d4ed8;
+        }
+        .btn:disabled {
+            background-color: #9ca3af;
+            cursor: not-allowed;
+        }
+        #jsonPreview {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            font-family: Consolas, monospace;
+            font-size: 0.875rem;
+            border-radius: 4px;
+            border: none;
+            margin-bottom: 15px;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: auto;
+        }
+        #responseArea {
+            min-height: 150px;
+            background-color: #f8fafc;
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 4px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.875rem;
+            white-space: pre-wrap;
+        }
+        .warning-text {
+            color: var(--error-color);
+            font-size: 0.75rem;
+            margin-top: 4px;
+        }
+        .hint-text {
+            font-size: 0.85rem;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel left-panel">
+        <h2>参数配置</h2>
+        
+        <h3>服务器配置 (Server Config)</h3>
+        <div class="form-group">
+            <label>接口地址前缀 (Host & Port)</label>
+            <input type="text" id="serverUrl" value="http://10.10.53.246:10001" placeholder="例如: http://10.10.53.246:10001">
+            <div class="warning-text" style="color:#6b7280">注意：如果在浏览器中打开此页面请求其他IP/端口，后端需开启跨域(CORS)支持。</div>
+        </div>
+
+        <h3>时间配置 (Time Config)</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>开始时间 (Start Time)</label>
+                <input type="text" id="startTime" oninput="updatePreview()">
+            </div>
+            <div class="form-group">
+                <label>结束时间 (End Time)</label>
+                <input type="text" id="endTime" oninput="updatePreview()">
+            </div>
+            <div class="form-group">
+                <label>间隔 (Interval)</label>
+                <input type="text" id="interval" value="15m" oninput="updatePreview()">
+            </div>
+        </div>
+        <div id="timeHint" class="warning-text" style="margin-top: -10px; margin-bottom: 15px;"></div>
+
+        <h3>数据生成选项 (Data Output Options)</h3>
+        <div class="form-row">
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="isNeedMoment" checked onchange="updatePreview()">
+                <label for="isNeedMoment">历史小时表 (Moment)</label>
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="isNeedSerialHourly" checked onchange="updatePreview()">
+                <label for="isNeedSerialHourly">累计表小时 (Serial Hourly)</label>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="isNeedSerialDaily" checked onchange="updatePreview()">
+                <label for="isNeedSerialDaily">累计表日 (Serial Daily)</label>
+            </div>
+            <div class="form-group checkbox-group">
+                <input type="checkbox" id="isNeedSerialMonthly" checked onchange="updatePreview()">
+                <label for="isNeedSerialMonthly">累计表月 (Serial Monthly)</label>
+            </div>
+        </div>
+
+        <h3>数值范围 (Number Range)</h3>
+        <div class="form-row">
+            <div class="form-group">
+                <label>最小值 (Min)</label>
+                <input type="number" id="minVal" value="1" oninput="updatePreview()">
+            </div>
+            <div class="form-group">
+                <label>最大值 (Max)</label>
+                <input type="number" id="maxVal" value="80" oninput="updatePreview()">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>日波动曲线 (逗号分隔)</label>
+            <textarea id="fluctuateRange" rows="4" oninput="updatePreview()">1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,6,6,8,8,10,10,12,12,14,14,16,16,24,28,32,36,32,28,24,20,16,14,12,10,10,8,8,6,6,4,4,2,8,12,16,20,16,12,8,4,4,2,2,2,2,4,4,6,8,10,12,14,20,24,28,32,28,24,20,16,12,10,8,6,4,2,2,2,2,2,2,2,1,1,1,1,1,1,1,1</textarea>
+            <div id="fluctuateHint" class="hint-text"></div>
+        </div>
+
+        <h3>源数据获取配置 (Source Config SQL)</h3>
+        <div class="form-group">
+            <label>获取点位编码 (getParameters)<span class="required-star">*</span></label>
+            <textarea id="getParametersSql" rows="3" oninput="updatePreview()">select tbl_item_parameter.code, '1' as valueType, subentry_code as category from tbl_item_parameter inner join tbl_item on (tbl_item_parameter.item_code = tbl_item.code) where system_code = 'sub_eas' and subentry_code is not null and subentry_code != '' and tbl_item_parameter.parameter_type='01-1'</textarea>
+            <div id="getParametersHint" class="warning-text"></div>
+        </div>
+        <div class="form-group">
+            <label>获取点位初始值 (getParameterInitValue)</label>
+            <textarea id="getParameterInitValueSql" rows="2" oninput="updatePreview()">select code,value from xxx</textarea>
+        </div>
+        <div class="form-group">
+            <label>获取分项关系 (getParameterRelations)</label>
+            <textarea id="getParameterRelationsSql" rows="2" oninput="updatePreview()">select distinct code as category,parent from tbl_subentry</textarea>
+        </div>
+
+        <h3>数据库配置 (Database Connections)</h3>
+        <div class="form-group">
+            <label>源数据库 URL (Source DB)</label>
+            <input type="text" id="sourceUrl" value="jdbc:mysql://10.10.53.232:3306/ibs6_item?characterEncoding=UTF-8&useUnicode=true&serverTimezone=Asia/Shanghai&useSSL=false&createDatabaseIfNotExist=true&allowMultiQueries=true" oninput="updatePreview()">
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Target 数据库 URL (Output DB)</label>
+                <input type="text" id="targetUrl" value="jdbc:mysql://10.10.53.232:3306/ibs6_eas?characterEncoding=UTF-8&useUnicode=true&serverTimezone=Asia/Shanghai&useSSL=false&createDatabaseIfNotExist=true&allowMultiQueries=true" oninput="updatePreview()">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>统一用户名 (Username)</label>
+                <input type="text" id="dbUser" value="root" oninput="updatePreview()">
+            </div>
+            <div class="form-group">
+                <label>统一密码 (Password)</label>
+                <input type="text" id="dbPass" value="Thtf@600100mysql[ibs6]" oninput="updatePreview()">
+            </div>
+        </div>
+    </div>
+
+    <div class="panel right-panel">
+        <h2>最终 Payload 预览</h2>
+        <p style="font-size: 0.8rem; color: #6b7280; margin-top: -10px;">左侧表单的修改会实时同步到这里。如果你需要修改 SQL 等配置，可以直接在此处编辑。</p>
+        
+        <textarea id="jsonPreview" oninput="autoResize(this)"></textarea>
+        
+        <button id="sendBtn" class="btn" onclick="sendRequest()">发送 POST 请求 (Send Request)</button>
+        
+        <h3 style="margin-top: 20px; font-size: 1rem;">接口响应 (Response)</h3>
+        <div id="responseArea">等待请求...</div>
+    </div>
+
+    <script>
+        const basePayload = {
+            "numberRange": { "min": 1, "max": 80, "dayFluctuateRange": [] },
+            "timeConfig": { "startTime": "", "endTime": "", "interval": "15m" },
+            "sourceDatabase": { "dbType": "mysql", "driverClassName": "com.mysql.cj.jdbc.Driver", "url": "", "username": "", "password": "" },
+            "sourceConfig": {
+                "getParameters": { "sql": "" },
+                "getParameterInitValue": { "sql": "" },
+                "getParameterRelations": { "sql": "" }
+            },
+            "rateConfig": {
+                "rateSource": { "dbType": "mysql", "driverClassName": "com.mysql.cj.jdbc.Driver", "url": "", "username": "", "password": "" },
+                "peakRateSql": "SELECT tr.start_time, tr.end_time, trd.rate, trd.time_end, trd.time_start FROM tbl_rate tr INNER JOIN tbl_rate_data trd ON (tr.id = trd.rate_id) WHERE tr.rate_type = 1 AND ((tr.start_time <= '%s' AND tr.end_time >= '%s') OR (tr.start_time <= '%s' AND tr.end_time >= '%s')) AND energy_type = '01'",
+                "singleRateSql": "SELECT tr.start_time, tr.end_time, trd.rate FROM tbl_rate tr INNER JOIN tbl_rate_data trd ON (tr.id = trd.rate_id) WHERE tr.rate_type = 0 AND ((tr.start_time <= '%s' AND tr.end_time >= '%s') OR (tr.start_time <= '%s' AND tr.end_time >= '%s')) AND energy_type = '01'"
+            },
+            "dataOutPutConfig": [{
+                "targetSource": { "dbType": "mysql", "driverClassName": "com.mysql.cj.jdbc.Driver", "url": "", "username": "", "password": "" },
+                "isNeedMoment": true, "isNeedSerialHourly": true, "isNeedSerialDaily": true, "isNeedSerialMonthly": true,
+                "momentSql": { "beforeValueSql": "INSERT INTO tbl_history_moment_hour_%s (`code`, `date_time`, `value`) VALUES ", "tableNameShardingDataStrategy": "yyyyMM", "valueSql": "('%s','%s',%s)", "lastSql": "on DUPLICATE KEY UPDATE `value` = VALUES(`value`)" },
+                "serialHourlySql": { "beforeValueSql": "INSERT INTO tbl_history_serial_hour_%s (`code`, `date_time`, `value`, `rate`) VALUES ", "tableNameShardingDataStrategy": "yyyyMM", "valueSql": "('%s','%s',%s,%s)", "lastSql": "on DUPLICATE KEY UPDATE `value` = VALUES(`value`),`rate` = VALUES(`rate`)" },
+                "serialDailySql": { "beforeValueSql": "INSERT INTO tbl_history_serial_day_%s (`code`, `date_time`, `value` , `rate`) VALUES ", "tableNameShardingDataStrategy": "yyyy", "valueSql": "('%s','%s',%s,%s)", "lastSql": "on DUPLICATE KEY UPDATE `value` = VALUES(`value`),`rate` = VALUES(`rate`)" },
+                "serialMonthlySql": { "beforeValueSql": "INSERT INTO tbl_history_serial_month (`code`, `date_time`, `value`,`rate`) VALUES ", "tableNameShardingDataStrategy": "", "valueSql": "('%s','%s',%s,%s)", "lastSql": "on DUPLICATE KEY UPDATE `value` = VALUES(`value`),`rate` = VALUES(`rate`)" }
+            }]
+        };
+
+        function autoResize(el) {
+            el.style.height = 'auto'; 
+            el.style.height = (el.scrollHeight + 2) + 'px'; 
+        }
+
+        function setupAutoResize() {
+            const textareas = document.querySelectorAll('textarea');
+            textareas.forEach(textarea => {
+                autoResize(textarea);
+                textarea.addEventListener('input', function() {
+                    autoResize(this);
+                });
+            });
+        }
+
+        function initDates() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            
+            const firstDay = `${year}-${month}-01 00:00:00`;
+            const lastDayObj = new Date(year, now.getMonth() + 1, 0);
+            const lastDayString = String(lastDayObj.getDate()).padStart(2, '0');
+            const lastDay = `${year}-${month}-${lastDayString} 23:59:59`;
+            
+            document.getElementById('startTime').value = firstDay;
+            document.getElementById('endTime').value = lastDay;
+        }
+
+        // 验证日期字符串是否完全合法 (格式 + 物理日期有效性)
+        function isValidDateTime(dateString) {
+            // 1. 严格正则匹配 yyyy-MM-dd HH:mm:ss
+            const regex = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
+            const match = dateString.match(regex);
+            if (!match) return false;
+
+            const year = parseInt(match[1], 10);
+            const month = parseInt(match[2], 10);
+            const day = parseInt(match[3], 10);
+            const hour = parseInt(match[4], 10);
+            const minute = parseInt(match[5], 10);
+            const second = parseInt(match[6], 10);
+
+            // 2. 检验时间边界
+            if (hour > 23 || minute > 59 || second > 59) return false;
+
+            // 3. 检验日期边界及平闰年合法性
+            if (month < 1 || month > 12) return false;
+            const daysInMonth = new Date(year, month, 0).getDate(); // 获取该月最大天数
+            if (day < 1 || day > daysInMonth) return false;
+
+            return true;
+        }
+
+        function getIntervalInMinutes(intervalStr) {
+            const str = intervalStr.trim().toLowerCase();
+            const match = str.match(/^(\d+)([mh])$/);
+            if (match) {
+                const value = parseInt(match[1], 10);
+                const unit = match[2];
+                return unit === 'h' ? value * 60 : value;
+            }
+            return 15;
+        }
+
+        function validateFluctuateRange(intervalStr, fluctuateStr) {
+            const hintElement = document.getElementById('fluctuateHint');
+            const minutesPerDay = 24 * 60;
+            const intervalMinutes = getIntervalInMinutes(intervalStr);
+            const expectedCount = Math.floor(minutesPerDay / intervalMinutes);
+
+            const rawArray = fluctuateStr.split(',').map(item => item.trim());
+            const filteredArray = rawArray.filter(item => item !== '');
+            const actualCount = filteredArray.length;
+
+            if (actualCount !== expectedCount) {
+                hintElement.textContent = `❌ 校验失败：数量不匹配！间隔 ${intervalStr} 每天需 ${expectedCount} 个点，当前输入 ${actualCount} 个。`;
+                hintElement.style.color = "var(--error-color)";
+                return null;
+            } else if (filteredArray.some(item => isNaN(Number(item)))) {
+                hintElement.textContent = `❌ 校验失败：格式错误！检测到非数字字符，请确保所有值都是纯数字。`;
+                hintElement.style.color = "var(--error-color)";
+                return null;
+            } else {
+                hintElement.textContent = `✅ 校验通过：应填 ${expectedCount} 个点，已填 ${actualCount} 个点。`;
+                hintElement.style.color = "green";
+                return filteredArray.map(item => Number(item));
+            }
+        }
+
+        function updatePreview() {
+            const payload = JSON.parse(JSON.stringify(basePayload));
+            let isFormValid = true; 
+            
+            // --- 时间校验逻辑开始 ---
+            const startTimeStr = document.getElementById('startTime').value.trim();
+            const endTimeStr = document.getElementById('endTime').value.trim();
+            const timeHint = document.getElementById('timeHint');
+            
+            let timeError = '';
+            if (!isValidDateTime(startTimeStr)) {
+                timeError = '❌ 开始时间错误，请使用有效的 yyyy-MM-dd HH:mm:ss 格式';
+                isFormValid = false;
+            } else if (!isValidDateTime(endTimeStr)) {
+                timeError = '❌ 结束时间错误，请使用有效的 yyyy-MM-dd HH:mm:ss 格式';
+                isFormValid = false;
+            } else {
+                // 将格式转换为可供 Date() 比较的形式 (兼容 Safari 的替换逻辑)
+                const startObj = new Date(startTimeStr.replace(/-/g, '/'));
+                const endObj = new Date(endTimeStr.replace(/-/g, '/'));
+                if (startObj >= endObj) {
+                    timeError = '❌ 逻辑错误：开始时间必须早于结束时间';
+                    isFormValid = false;
+                }
+            }
+            timeHint.textContent = timeError;
+            
+            payload.timeConfig.startTime = startTimeStr;
+            payload.timeConfig.endTime = endTimeStr;
+            const intervalStr = document.getElementById('interval').value;
+            payload.timeConfig.interval = intervalStr;
+            // --- 时间校验逻辑结束 ---
+
+            payload.numberRange.min = parseInt(document.getElementById('minVal').value);
+            payload.numberRange.max = parseInt(document.getElementById('maxVal').value);
+            
+            payload.dataOutPutConfig[0].isNeedMoment = document.getElementById('isNeedMoment').checked;
+            payload.dataOutPutConfig[0].isNeedSerialHourly = document.getElementById('isNeedSerialHourly').checked;
+            payload.dataOutPutConfig[0].isNeedSerialDaily = document.getElementById('isNeedSerialDaily').checked;
+            payload.dataOutPutConfig[0].isNeedSerialMonthly = document.getElementById('isNeedSerialMonthly').checked;
+
+            const fluctuateStr = document.getElementById('fluctuateRange').value;
+            const validFluctuateArray = validateFluctuateRange(intervalStr, fluctuateStr);
+            if (validFluctuateArray !== null) {
+                payload.numberRange.dayFluctuateRange = validFluctuateArray;
+            } else {
+                isFormValid = false;
+                payload.numberRange.dayFluctuateRange = fluctuateStr.split(',').map(item => item.trim());
+            }
+
+            const getParamsSql = document.getElementById('getParametersSql').value.trim();
+            const getParamsHint = document.getElementById('getParametersHint');
+            
+            payload.sourceConfig.getParameters.sql = getParamsSql;
+            payload.sourceConfig.getParameterInitValue.sql = document.getElementById('getParameterInitValueSql').value.trim();
+            payload.sourceConfig.getParameterRelations.sql = document.getElementById('getParameterRelationsSql').value.trim();
+
+            if (!getParamsSql) {
+                isFormValid = false;
+                getParamsHint.textContent = '❌ 获取点位编码的 SQL 为必填项，不能为空。';
+            } else {
+                getParamsHint.textContent = '';
+            }
+
+            const dbUser = document.getElementById('dbUser').value;
+            const dbPass = document.getElementById('dbPass').value;
+            const sourceUrl = document.getElementById('sourceUrl').value;
+            const targetUrl = document.getElementById('targetUrl').value;
+
+            payload.sourceDatabase.url = sourceUrl;
+            payload.sourceDatabase.username = dbUser;
+            payload.sourceDatabase.password = dbPass;
+
+            payload.rateConfig.rateSource.url = targetUrl;
+            payload.rateConfig.rateSource.username = dbUser;
+            payload.rateConfig.rateSource.password = dbPass;
+
+            payload.dataOutPutConfig[0].targetSource.url = targetUrl;
+            payload.dataOutPutConfig[0].targetSource.username = dbUser;
+            payload.dataOutPutConfig[0].targetSource.password = dbPass;
+
+            document.getElementById('sendBtn').disabled = !isFormValid;
+            
+            const jsonPreviewEl = document.getElementById('jsonPreview');
+            jsonPreviewEl.value = JSON.stringify(payload, null, 4);
+            autoResize(jsonPreviewEl);
+        }
+
+        async function sendRequest() {
+            const responseArea = document.getElementById('responseArea');
+            const sendBtn = document.getElementById('sendBtn');
+            
+            const originalBtnText = sendBtn.innerText;
+            sendBtn.disabled = true;
+            sendBtn.innerText = "⏳ 请求处理中，请稍候...";
+            sendBtn.style.cursor = "wait";
+            
+            responseArea.innerHTML = "请求发送中...";
+            responseArea.style.color = "#1f2937";
+
+            let serverUrl = document.getElementById('serverUrl').value.trim();
+            if (serverUrl.endsWith('/')) {
+                serverUrl = serverUrl.slice(0, -1);
+            }
+            const endpoint = `${serverUrl}/fake-data-server/eas`;
+
+            const finalPayloadStr = document.getElementById('jsonPreview').value;
+            let finalPayload;
+            
+            try {
+                finalPayload = JSON.parse(finalPayloadStr);
+            } catch (e) {
+                responseArea.innerHTML = "❌ JSON 格式错误，请检查预览框中的内容！\n" + e.message;
+                responseArea.style.color = "var(--error-color)";
+                
+                sendBtn.innerText = originalBtnText;
+                sendBtn.style.cursor = "pointer";
+                updatePreview(); 
+                return;
+            }
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(finalPayload)
+                });
+
+                const resText = await response.text();
+                
+                if (response.ok) {
+                    responseArea.innerHTML = `✅ 状态码: ${response.status} (请求地址: ${endpoint})\n\n响应内容:\n${resText}`;
+                    responseArea.style.color = "green";
+                } else {
+                    responseArea.innerHTML = `⚠️ 状态码: ${response.status} (请求地址: ${endpoint})\n\n错误信息:\n${resText}`;
+                    responseArea.style.color = "var(--error-color)";
+                }
+            } catch (error) {
+                responseArea.innerHTML = `❌ 请求失败: ${endpoint}\n${error.message}\n\n排查建议:\n1. 检查 IP 和端口是否正确且服务已启动。\n2. 检查后端代码是否配置了允许跨域访问 (CORS)。`;
+                responseArea.style.color = "var(--error-color)";
+            } finally {
+                sendBtn.innerText = originalBtnText;
+                sendBtn.style.cursor = "pointer";
+                updatePreview(); 
+            }
+        }
+
+        window.onload = function() {
+            initDates();
+            setupAutoResize();
+            updatePreview();
+        };
+    </script>
+</body>
+</html>
